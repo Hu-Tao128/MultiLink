@@ -65,6 +65,10 @@ set_target_properties(multilink PROPERTIES
     OUTPUT_NAME "multilink"
 )
 
+# Register Theme.qml as a singleton type for Qt6. This must be set before
+# qt_add_qml_module so the generated qmldir marks Theme as a singleton.
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 qt_add_qml_module(multilink
     URI MultiLink
     VERSION 1.0
@@ -76,9 +80,6 @@ qt_add_qml_module(multilink
         qml/StatsView.qml
         qml/Theme.qml
 )
-
-# Register Theme.qml as a singleton type for Qt6
-set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 target_link_libraries(multilink PRIVATE Qt6::Core Qt6::Quick Qt6::Qml Qt6::Network chat_controller)
 

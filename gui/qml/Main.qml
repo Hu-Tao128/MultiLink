@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import MultiLink 1.0
 
 ApplicationWindow {
     id: root
@@ -11,50 +12,120 @@ ApplicationWindow {
     minimumHeight: 400
     title: "MultiLink"
 
-    // Estado del tema (false=light, true=dark)
+    // Estado del tema (false=light, true=dark). Theme es la única fuente de verdad.
     property bool isDark: false
+    onIsDarkChanged: Theme.isDark = isDark
+    Component.onCompleted: Theme.isDark = isDark
 
-    // Colores del tema según modo
-    readonly property color colorBackground:      isDark ? "#1A1A2E" : "#F5F6F7"
-    readonly property color colorSurface:         isDark ? "#16213E" : "#FFFFFF"
-    readonly property color colorSurfaceAlt:      isDark ? "#0F3460" : "#F0F0F0"
-    readonly property color colorBorder:          isDark ? "#2A2A4A" : "#E0E0E0"
-    readonly property color colorTextPrimary:     isDark ? "#EAEAEA" : "#1E1E1E"
-    readonly property color colorTextSecondary:   isDark ? "#9E9E9E" : "#6B6B6B"
-    readonly property color colorTextMuted:       isDark ? "#666688" : "#999999"
-    readonly property color colorAccentLocal:     isDark ? "#4CAF50" : "#2E7D32"
-    readonly property color colorAccentRemote:    isDark ? "#64B5F6" : "#1565C0"
-    readonly property color colorAccentWarning:   isDark ? "#FFB74D" : "#ED6C02"
-    readonly property color colorAccentError:     isDark ? "#EF5350" : "#C62828"
-    readonly property color colorBubbleUser:      isDark ? "#1B5E20" : "#E8F5E9"
-    readonly property color colorBubbleAssistant: isDark ? "#16213E" : "#FFFFFF"
-    readonly property color colorBubbleThinking:  isDark ? "#37474F" : "#ECEFF1"
-    readonly property color colorBubbleThinkingText: isDark ? "#90A4AE" : "#455A64"
-    readonly property color colorCodeBackground:  "#1E2A32"
-    readonly property color colorCodeBorder:      "#3D4F5F"
-    readonly property color colorCodeText:        "#D8DEE9"
-    readonly property color colorCodeLanguage:    "#61AFEF"
-    readonly property color colorInputBackground: isDark ? "#0F3460" : "#FAFAFA"
-    readonly property color colorHoverOverlay:    isDark ? "#4A5A6A" : "#E0E0E0"
+    // Alias de conveniencia sobre la paleta centralizada en Theme.qml
+    readonly property color colorBackground:      Theme.background
+    readonly property color colorSurface:         Theme.surface
+    readonly property color colorSurfaceAlt:      Theme.surfaceAlt
+    readonly property color colorBorder:          Theme.border
+    readonly property color colorTextPrimary:     Theme.textPrimary
+    readonly property color colorTextSecondary:   Theme.textSecondary
+    readonly property color colorTextMuted:       Theme.textMuted
+    readonly property color colorAccentLocal:     Theme.accentLocal
+    readonly property color colorAccentRemote:    Theme.accentRemote
+    readonly property color colorAccentWarning:   Theme.accentWarning
+    readonly property color colorAccentError:     Theme.accentError
+    readonly property color colorBubbleUser:      Theme.bubbleUser
+    readonly property color colorBubbleAssistant: Theme.bubbleAssistant
+    readonly property color colorBubbleThinking:  Theme.bubbleThinking
+    readonly property color colorBubbleThinkingText: Theme.bubbleThinkingText
+    readonly property color colorCodeBackground:  Theme.codeBackground
+    readonly property color colorCodeBorder:      Theme.codeBorder
+    readonly property color colorCodeText:        Theme.codeText
+    readonly property color colorCodeLanguage:    Theme.codeLanguage
+    readonly property color colorInputBackground: Theme.inputBackground
+    readonly property color colorHoverOverlay:    Theme.hoverOverlay
 
     // Fondo de la ventana según tema
     color: colorBackground
 
+    readonly property string providerScope: chatController ? chatController.providerScope : ""
+    readonly property string providerHealth: chatController ? chatController.providerHealth : ""
+    readonly property color providerStatusColor: providerHealth === "available"
+        ? Theme.accentLocal
+        : (providerHealth === "starting" ? Theme.accentWarning : Theme.accentError)
+
+    // Paleta de controles estándar (Button, TextField, ComboBox, Dialog...)
+    palette.window: Theme.background
+    palette.windowText: Theme.textPrimary
+    palette.base: Theme.surface
+    palette.alternateBase: Theme.surfaceAlt
+    palette.text: Theme.textPrimary
+    palette.placeholderText: Theme.textMuted
+    palette.button: Theme.surfaceAlt
+    palette.buttonText: Theme.textPrimary
+    palette.brightText: Theme.isDark ? "#FFFFFF" : "#000000"
+    palette.highlight: Theme.accentRemote
+    palette.highlightedText: Theme.isDark ? "#0B1220" : "#FFFFFF"
+    palette.toolTipBase: Theme.surface
+    palette.toolTipText: Theme.textPrimary
+    palette.mid: Theme.border
+    palette.dark: Theme.border
+
     header: ToolBar {
-        implicitHeight: Math.max(40, tabLayout.implicitHeight + 12)
+        implicitHeight: Math.max(46, tabLayout.implicitHeight + 14)
+
+        background: Rectangle {
+            color: Theme.surface
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 1
+                color: Theme.border
+            }
+        }
+
         RowLayout {
             id: tabLayout
             anchors.fill: parent
-            anchors.margins: 6
+            anchors.leftMargin: 12
+            anchors.rightMargin: 10
+            spacing: 8
 
+            Rectangle {
+                width: 4
+                height: 24
+                radius: 2
+                color: Theme.accentRemote
+            }
             Label {
                 text: "MultiLink"
                 font.bold: true
                 color: colorTextPrimary
-                font.pixelSize: Math.max(12, Math.min(18, root.width * 0.018))
+                font.pixelSize: Math.max(14, Math.min(18, root.width * 0.018))
             }
 
             Item { Layout.fillWidth: true }
+
+            RowLayout {
+                visible: root.width >= 560
+                spacing: 6
+                Rectangle {
+                    width: 8
+                    height: 8
+                    radius: 4
+                    color: root.providerStatusColor
+                }
+                Label {
+                    text: root.providerScope
+                    visible: text.length > 0
+                    color: Theme.textSecondary
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+                Label {
+                    text: root.providerHealth === "available"
+                          ? "Activo"
+                          : (root.providerHealth === "starting" ? "Iniciando" : "Sin conexión")
+                    color: Theme.textSecondary
+                    font.pixelSize: 12
+                }
+            }
 
             // Toggle de tema
             Button {
@@ -71,15 +142,16 @@ ApplicationWindow {
                 id: topTabs
                 currentIndex: pages.currentIndex
                 Layout.minimumWidth: implicitWidth
+                background: Rectangle { color: "transparent" }
                 TabButton {
                     text: "Chat"
                     implicitWidth: 64
                 }
                 TabButton {
                     text: "Opciones"
-                    implicitWidth: 110
-                    leftPadding: 16
-                    rightPadding: 16
+                    implicitWidth: 104
+                    leftPadding: 14
+                    rightPadding: 14
                 }
                 TabButton {
                     text: "Stats"
