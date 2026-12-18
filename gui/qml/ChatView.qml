@@ -353,6 +353,59 @@ Page {
         return segments
     }
 
+    function dedentCodeBlock(value) {
+        let text = String(value || "").replace(/\r\n/g, "\n")
+        text = text.replace(/^\n+/, "").replace(/\n+$/, "")
+        if (text.length === 0) {
+            return text
+        }
+        const lines = text.split("\n")
+        let common = null
+        for (let i = 0; i < lines.length; i += 1) {
+            if (lines[i].trim().length === 0) {
+                continue
+            }
+            const match = lines[i].match(/^[ \t]*/)
+            const indent = match ? match[0] : ""
+            if (common === null) {
+                common = indent
+            } else {
+                let j = 0
+                while (j < common.length && j < indent.length && common[j] === indent[j]) {
+                    j += 1
+                }
+                common = common.slice(0, j)
+            }
+            if (common.length === 0) {
+                break
+            }
+        }
+        if (!common || common.length === 0) {
+            return text
+        }
+        return lines.map(function(line) {
+            if (line.trim().length === 0) {
+                return ""
+            }
+            if (line.indexOf(common) === 0) {
+                return line.slice(common.length)
+            }
+            let strip = 0
+            while (strip < line.length && strip < common.length && (line[strip] === " " || line[strip] === "\t")) {
+                strip += 1
+            }
+            return line.slice(strip)
+        }).join("\n")
+    }
+
+    function normalizeMessageForCopy(text) {
+        return String(text || "").replace(/```[\t ]*([^\n`]*)\n([\s\S]*?)```/g,
+            function(_match, language, body) {
+                const clean = dedentCodeBlock(String(body || ""))
+                return "```" + String(language || "").trim() + "\n" + clean + "\n```"
+            })
+    }
+
     function parseCodeAndInlineSegments(source) {
         const segments = []
 
@@ -367,7 +420,7 @@ Page {
             }
             segments.push({
                 kind: "code",
-                value: String(match[2] || ""),
+                value: dedentCodeBlock(String(match[2] || "")),
                 language: String(match[1] || "").trim()
             })
             lastIndex = codePattern.lastIndex
@@ -482,7 +535,9 @@ Page {
 
     function inlineMarkdownToHtml(text) {
         let html = escapeHtml(text)
-        html = html.replace(/`([^`]+)`/g, "<code>" + "$1" + "</code>")
+        const inlineStyle = "font-family:monospace; color:" + Theme.inlineCodeText
+            + "; background-color:" + Theme.inlineCodeBackground + ";"
+        html = html.replace(/`([^`]+)`/g, "<span style=\"" + inlineStyle + "\">$1</span>")
         html = html.replace(/\*\*\*([^*]+)\*\*\*/g, "<b><i>" + "$1" + "</i></b>")
         html = html.replace(/\*\*([^*]+)\*\*/g, "<b>" + "$1" + "</b>")
         html = html.replace(/__([^_]+)__/g, "<b>" + "$1" + "</b>")
@@ -722,100 +777,83 @@ Page {
         z: -1
     }
 
-    header: ToolBar {
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: 8
-            Label {
-                text: "MultiLink"
-                font.pixelSize: 18
-                font.bold: true
-            }
-            Item { Layout.fillWidth: true }
-            Label {
-                text: controller ? controller.providerScope : ""
-                color: currentAccent()
-            }
-            Rectangle {
-                width: 8
-                height: 8
-                radius: 4
-                color: (controller && controller.providerHealth === "available")
-                       ? colorLocal
-                       : ((controller && controller.providerHealth === "starting") ? colorWarning : colorError)
-            }
-            Label {
-                text: (controller && controller.providerHealth === "available")
-                      ? ("Proveedor activo")
-                      : ((controller && controller.providerHealth === "starting") ? "Iniciando" : "No disponible")
-                color: colorTextSecondary
-            }
-        }
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
         spacing: 10
 
-        RowLayout {
+        Rectangle {
             Layout.fillWidth: true
-            Label {
-                text: "🗂 Sesión"
-                color: colorTextSecondary
-                font.pixelSize: 12
-                font.bold: true
-                ToolTip.visible: sessionHover.hovered
-                ToolTip.text: "Sesiones del proyecto (distinto del modelo activo)"
-                HoverHandler {
-                    id: sessionHover
-                }
-            }
-            ComboBox {
-                id: sessionBox
-                textRole: "title"
-                model: controller ? controller.sessions : []
-                Layout.fillWidth: true
-                Layout.maximumWidth: 340
-                Layout.minimumWidth: 120
-                onActivated: function(index) {
-                    selectSessionIndex(index)
-                }
-            }
-            Button {
-                text: "Nueva"
-                onClicked: {
-                    pendingSelectNewestSession = true
-                    controller.newSession()
-                }
-            }
-            Button {
-                text: "Eliminar"
-                enabled: currentViewSessionId().length > 0
-                onClicked: {
-                    pendingDeleteSessionId = currentViewSessionId()
-                    if (pendingDeleteSessionId.length > 0) {
-                        deleteSessionDialog.open()
+            color: Theme.surface
+            border.color: colorBorder
+            border.width: 1
+            radius: 12
+            Layout.preferredHeight: sessionRow.implicitHeight + 12
+
+            RowLayout {
+                id: sessionRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 6
+                spacing: 6
+                Label {
+                    text: "🗂 Sesión"
+                    color: colorTextSecondary
+                    font.pixelSize: 12
+                    font.bold: true
+                    ToolTip.visible: sessionHover.hovered
+                    ToolTip.text: "Sesiones del proyecto (distinto del modelo activo)"
+                    HoverHandler {
+                        id: sessionHover
                     }
                 }
-            }
-            Button {
-                text: "Limpiar"
-                onClicked: controller.deleteEmptySessions()
-            }
-            Button {
-                text: "Proyecto"
-                enabled: currentViewSessionId().length > 0
-                onClicked: projectFolderDialog.open()
-            }
-            Label {
-                Layout.fillWidth: true
-                Layout.maximumWidth: 320
-                elide: Label.ElideMiddle
-                color: colorTextSecondary
-                text: (controller && controller.selectedProjectRoot.length > 0)
-                      ? controller.selectedProjectRoot
-                      : "Sin carpeta de proyecto"
+                ComboBox {
+                    id: sessionBox
+                    textRole: "title"
+                    model: controller ? controller.sessions : []
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 340
+                    Layout.minimumWidth: 120
+                    onActivated: function(index) {
+                        selectSessionIndex(index)
+                    }
+                }
+                Button {
+                    text: "Nueva"
+                    onClicked: {
+                        pendingSelectNewestSession = true
+                        controller.newSession()
+                    }
+                }
+                Button {
+                    text: "Eliminar"
+                    enabled: currentViewSessionId().length > 0
+                    onClicked: {
+                        pendingDeleteSessionId = currentViewSessionId()
+                        if (pendingDeleteSessionId.length > 0) {
+                            deleteSessionDialog.open()
+                        }
+                    }
+                }
+                Button {
+                    text: "Limpiar"
+                    onClicked: controller.deleteEmptySessions()
+                }
+                Button {
+                    text: "Proyecto"
+                    enabled: currentViewSessionId().length > 0
+                    onClicked: projectFolderDialog.open()
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 320
+                    elide: Label.ElideMiddle
+                    color: colorTextSecondary
+                    text: (controller && controller.selectedProjectRoot.length > 0)
+                          ? controller.selectedProjectRoot
+                          : "Sin carpeta de proyecto"
+                }
             }
         }
 
@@ -827,43 +865,45 @@ Page {
             Layout.maximumWidth: 980
             color: colorSurface
             border.color: colorBorder
-            radius: 8
+            border.width: 1
+            radius: 12
 
             ListView {
                 id: chatList
                 anchors.fill: parent
-                anchors.margins: 10
-                spacing: 6
+                anchors.margins: 14
+                spacing: 10
                 clip: true
                 cacheBuffer: 800
                 reuseItems: true
                 boundsBehavior: Flickable.DragOverBounds
                 ScrollBar.vertical: ScrollBar { 
-                    policy: ScrollBar.AlwaysOn
-                    width: 12
+                    policy: ScrollBar.AsNeeded
+                    width: 8
                 }
                 model: ListModel { id: messageModel }
                 delegate: Item {
                     width: ListView.view.width
-                    height: bubble.implicitHeight + 6
+                    height: bubble.implicitHeight + 8
 
                     property bool isStreaming: model.isStreaming === true
                     property var segments: isStreaming ? [{ kind: "text", value: model.text }] : parseMessageSegments(model.text)
 
                     Rectangle {
                         id: bubble
-                        width: Math.min(chatArea.width * 0.86, chatArea.width - 20)
-                        implicitHeight: bubbleContent.implicitHeight + 14
+                        width: Math.min(chatArea.width * 0.88, chatArea.width - 24)
+                        implicitHeight: bubbleContent.implicitHeight + 18
                         anchors.right: model.role === "user" ? parent.right : undefined
                         anchors.left: model.role === "assistant" ? parent.left : undefined
                         color: model.role === "user" ? Theme.bubbleUser : Theme.bubbleAssistant
-                        border.color: Theme.border
-                        radius: 8
+                        border.color: model.role === "user" ? Theme.bubbleUserBorder : Theme.bubbleAssistantBorder
+                        border.width: 1
+                        radius: 12
 
                         Column {
                             id: bubbleContent
                             anchors.fill: parent
-                            anchors.margins: 7
+                            anchors.margins: 9
                             spacing: 6
 
                             Rectangle {
@@ -880,29 +920,35 @@ Page {
                                     anchors.margins: 5
                                     spacing: 2
 
-                                    RowLayout {
+                                    Item {
                                         width: parent.width
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: "📚 Contexto usado (" + ((model.contextFiles || []).length) + ")"
-                                            color: Theme.textSecondary
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                        }
-                                        Label {
-                                            text: model.contextExpanded === true ? "▾" : "▸"
-                                            color: Theme.textSecondary
-                                            font.pixelSize: 11
+                                        height: contextHeader.implicitHeight
+
+                                        RowLayout {
+                                            id: contextHeader
+                                            anchors.fill: parent
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: "📚 Contexto usado (" + ((model.contextFiles || []).length) + ")"
+                                                color: Theme.textSecondary
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                            }
+                                            Label {
+                                                text: contextExpanded === true ? "▾" : "▸"
+                                                color: Theme.textSecondary
+                                                font.pixelSize: 11
+                                            }
                                         }
                                         MouseArea {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: messageModel.setProperty(index, "contextExpanded", !(model.contextExpanded === true))
+                                            onClicked: messageModel.setProperty(index, "contextExpanded", !(contextExpanded === true))
                                         }
                                     }
 
                                     Repeater {
-                                        model: model.contextExpanded === true ? (model.contextFiles || []) : []
+                                        model: contextExpanded === true ? (model.contextFiles || []) : []
                                         delegate: Label {
                                             required property var modelData
                                             width: contextColumn.width
@@ -945,7 +991,7 @@ Page {
                                             property int headingLevel: Number(segment.level || 2)
                                             property int listIndent: Number(segment.indent || 0)
                                             property string listBullet: String(segment.bullet || "-")
-                                            color: isThinking ? Theme.bubbleThinkingText : (isInlineCode ? "#E53935" : (model.role === "user" ? Theme.textPrimary : baseColor))
+                                            color: isThinking ? Theme.bubbleThinkingText : (isInlineCode ? Theme.inlineCodeText : (model.role === "user" ? Theme.textPrimary : baseColor))
                                             text: isListItem
                                                   ? inlineMarkdownToHtml(Array(listIndent + 1).join("  ") + listBullet + " " + String(segment.value || ""))
                                                   : (isThinking
@@ -958,8 +1004,8 @@ Page {
                                             wrapMode: TextArea.Wrap
                                             readOnly: true
                                             selectByMouse: true
-                                            selectionColor: "#90CAF9"
-                                            selectedTextColor: colorTextPrimary
+                                            selectionColor: Theme.selectionBackground
+                                            selectedTextColor: Theme.selectionText
                                             padding: isInlineCode ? 4 : (isThinking ? 8 : 0)
                                             leftPadding: isThinking ? 12 : padding
                                             font.family: isInlineCode ? "Monospace" : "sans-serif"
@@ -972,9 +1018,9 @@ Page {
                                             font.italic: isItalic || isThinking
                                             background: Rectangle {
                                                 visible: textBlock.isInlineCode || textBlock.isThinking
-                                                color: textBlock.isThinking ? Theme.bubbleThinking : "#F5F5F5"
+                                                color: textBlock.isThinking ? Theme.bubbleThinking : Theme.inlineCodeBackground
                                                 radius: 3
-                                                border.color: textBlock.isThinking ? Theme.border : "#E0E0E0"
+                                                border.color: textBlock.isThinking ? Theme.border : Theme.inlineCodeBorder
                                             }
                                         }
 
@@ -982,16 +1028,17 @@ Page {
                                                 id: codeBlock
                                                 visible: segment.kind === "code"
                                                 width: parent.width
-                                                gradient: Gradient {
-                                                    GradientStop { position: 0; color: Theme.codeBackground }
-                                                    GradientStop { position: 1; color: Theme.codeBackground }
-                                                }
+                                                color: Theme.codeBackground
                                                 radius: 8
                                                 border.color: Theme.codeBorder
-                                                implicitHeight: codeHeader.implicitHeight + codeFlick.implicitHeight + 10
+                                                border.width: 1
+                                                implicitHeight: codeColumn.implicitHeight + 12
 
                                                 Column {
-                                                    anchors.fill: parent
+                                                    id: codeColumn
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
                                                     anchors.margins: 6
                                                     spacing: 4
 
@@ -1012,69 +1059,77 @@ Page {
                                                             width: copyLabel.implicitWidth + 16
                                                             height: copyLabel.implicitHeight + 6
                                                             radius: 4
-                                                            color: copyMa.containsMouse ? Theme.hoverOverlay : Theme.codeBackground
+                                                            color: copyMa.containsMouse ? Theme.codeButtonHover : Theme.codeButtonBackground
                                                             Label {
-                                                            id: copyLabel
-                                                            anchors.centerIn: parent
-                                                            text: "⎘ Copiar Código"
-                                                            color: Theme.codeText
-                                                            font.pixelSize: 11
-                                                        }
-                                                        MouseArea {
-                                                            id: copyMa
-                                                            anchors.fill: parent
-                                                            hoverEnabled: true
-                                                            cursorShape: Qt.PointingHandCursor
-                                                            onClicked: {
-                                                                if (controller) {
-                                                                    controller.copyText(segment.value)
+                                                                id: copyLabel
+                                                                anchors.centerIn: parent
+                                                                text: "⎘ Copiar Código"
+                                                                color: Theme.codeText
+                                                                font.pixelSize: 11
+                                                            }
+                                                            MouseArea {
+                                                                id: copyMa
+                                                                anchors.fill: parent
+                                                                hoverEnabled: true
+                                                                cursorShape: Qt.PointingHandCursor
+                                                                onClicked: {
+                                                                    if (controller) {
+                                                                        controller.copyText(segment.value)
+                                                                    }
+                                                                    copyLabel.text = "✓ Copiado"
+                                                                    copyTimer.start()
                                                                 }
-                                                                copyLabel.text = "✓ Copiado"
-                                                                copyTimer.start()
+                                                            }
+                                                            Timer {
+                                                                id: copyTimer
+                                                                interval: 1500
+                                                                onTriggered: copyLabel.text = "⎘ Copiar Código"
                                                             }
                                                         }
-                                                        Timer {
-                                                            id: copyTimer
-                                                            interval: 1500
-                                                            onTriggered: copyLabel.text = "⎘ Copiar Código"
+                                                    }
+
+                                                    Rectangle {
+                                                        width: parent.width
+                                                        height: 1
+                                                        color: Theme.codeDivider
+                                                    }
+
+                                                    Flickable {
+                                                        id: codeFlick
+                                                        width: parent.width
+                                                        implicitHeight: codeText.implicitHeight + 4
+                                                        contentWidth: codeText.width
+                                                        contentHeight: codeText.implicitHeight
+                                                        clip: true
+                                                        boundsBehavior: Flickable.StopAtBounds
+                                                        interactive: contentHeight > height || contentWidth > width
+                                                        ScrollBar.vertical: ScrollBar {
+                                                            policy: ScrollBar.AsNeeded
                                                         }
-                                                    }
-                                                }
+                                                        ScrollBar.horizontal: ScrollBar {
+                                                            policy: ScrollBar.AsNeeded
+                                                        }
 
-                                                Flickable {
-                                                    id: codeFlick
-                                                    width: parent.width
-                                                    implicitHeight: codeText.implicitHeight + 4
-                                                    contentWidth: codeText.width
-                                                    contentHeight: codeText.implicitHeight
-                                                    clip: true
-                                                    boundsBehavior: Flickable.StopAtBounds
-                                                    interactive: contentHeight > height || contentWidth > width
-                                                    ScrollBar.vertical: ScrollBar {
-                                                        policy: ScrollBar.AsNeeded
-                                                    }
-                                                    ScrollBar.horizontal: ScrollBar {
-                                                        policy: ScrollBar.AsNeeded
-                                                    }
-
-                                                    TextArea {
-                                                        id: codeText
-                                                        text: segment.value
-                                                        color: Theme.codeText
-                                                        font.family: "Monospace"
-                                                        font.pixelSize: 13
-                                                        wrapMode: TextArea.NoWrap
-                                                        readOnly: true
-                                                        selectByMouse: true
-                                                        padding: 4
-                                                        background: null
+                                                        TextArea {
+                                                            id: codeText
+                                                            text: segment.value
+                                                            color: Theme.codeText
+                                                            selectionColor: Theme.selectionBackground
+                                                            selectedTextColor: Theme.selectionText
+                                                            font.family: "Monospace"
+                                                            font.pixelSize: 13
+                                                            wrapMode: TextArea.NoWrap
+                                                            readOnly: true
+                                                            selectByMouse: true
+                                                            padding: 4
+                                                            background: null
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
                                     }
                                 }
-                            }
 
 
                             Rectangle {
@@ -1091,32 +1146,38 @@ Page {
                                     anchors.margins: 5
                                     spacing: 4
 
-                                    RowLayout {
+                                    Item {
                                         width: parent.width
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: "🔧 Operaciones (" + ((model.writeOps || []).length) + ")"
-                                                  + (((model.writeOps || []).length > 0)
-                                                     ? " · " + model.writeOps[0].tool + " " + (model.writeOps[0].file || "")
-                                                     : "")
-                                            color: Theme.textSecondary
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                        }
-                                        Label {
-                                            text: model.writeExpanded === true ? "▾" : "▸"
-                                            color: Theme.textSecondary
-                                            font.pixelSize: 11
+                                        height: operationsHeader.implicitHeight
+
+                                        RowLayout {
+                                            id: operationsHeader
+                                            anchors.fill: parent
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: "🔧 Operaciones (" + ((model.writeOps || []).length) + ")"
+                                                      + (((model.writeOps || []).length > 0)
+                                                         ? " · " + model.writeOps[0].tool + " " + (model.writeOps[0].file || "")
+                                                         : "")
+                                                color: Theme.textSecondary
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                            }
+                                            Label {
+                                                text: writeExpanded === true ? "▾" : "▸"
+                                                color: Theme.textSecondary
+                                                font.pixelSize: 11
+                                            }
                                         }
                                         MouseArea {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: messageModel.setProperty(index, "writeExpanded", !(model.writeExpanded === true))
+                                            onClicked: messageModel.setProperty(index, "writeExpanded", !(writeExpanded === true))
                                         }
                                     }
 
                                     Repeater {
-                                        model: model.writeExpanded === true ? (model.writeOps || []) : []
+                                        model: writeExpanded === true ? (model.writeOps || []) : []
                                         delegate: Column {
                                             required property var modelData
                                             width: operationsColumn.width
@@ -1197,7 +1258,7 @@ Page {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             if (controller) {
-                                                controller.copyText(model.text)
+                                                controller.copyText(normalizeMessageForCopy(model.text))
                                             }
                                             modelCopyLabel.text = "✓"
                                             modelCopyTimer.start()
@@ -1332,10 +1393,23 @@ Page {
             }
         }
 
-        RowLayout {
+        Rectangle {
             Layout.fillWidth: true
-            ComboBox {
-                id: providerModelBox
+            color: Theme.surface
+            border.color: colorBorder
+            border.width: 1
+            radius: 12
+            Layout.preferredHeight: composerRow.implicitHeight + 12
+
+            RowLayout {
+                id: composerRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 6
+                spacing: 6
+                ComboBox {
+                    id: providerModelBox
                 model: filteredModelsModel
                 textRole: "label"
                 Layout.fillWidth: true
@@ -1493,6 +1567,7 @@ Page {
             BusyIndicator {
                 running: isStreamingActiveScope()
                 visible: isStreamingActiveScope()
+            }
             }
         }
     }
