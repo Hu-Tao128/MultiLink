@@ -8,6 +8,8 @@ Page {
     title: "Configuracion"
     required property ChatController controller
 
+    background: Rectangle { color: Theme.background }
+
     property string statusText: ""
     property bool statusOk: false
 
@@ -221,7 +223,7 @@ Page {
 
             Label {
                 text: "Define servidores Ollama locales o remotos y su prioridad de uso."
-                color: "#666"
+                color: Theme.textSecondary
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
@@ -231,6 +233,12 @@ Page {
                 delegate: Frame {
                     Layout.fillWidth: true
                     padding: 10
+                    background: Rectangle {
+                        color: Theme.surface
+                        border.color: Theme.border
+                        border.width: 1
+                        radius: 10
+                    }
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -344,7 +352,7 @@ Page {
 
                         Label {
                             text: "Usa \"Modelos\" para elegir que modelos de este servidor aparecen en el chat. Sin seleccion se muestran todos."
-                            color: "#666"
+                            color: Theme.textSecondary
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
                             Layout.fillWidth: true
@@ -352,7 +360,7 @@ Page {
 
                         Label {
                             text: model.test_result
-                            color: model.test_result.startsWith("OK") ? "#2E7D32" : "#B3261E"
+                            color: model.test_result.startsWith("OK") ? Theme.accentLocal : Theme.accentError
                             visible: model.test_result.length > 0
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
@@ -396,7 +404,7 @@ Page {
             Label {
                 text: statusText
                 visible: statusText.length > 0
-                color: statusOk ? "#2E7D32" : "#B3261E"
+                color: statusOk ? Theme.accentLocal : Theme.accentError
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }
@@ -410,7 +418,7 @@ Page {
 
             Label {
                 text: "Pega la clave y pulsa \"Probar clave\": se valida, se guarda y los modelos del proveedor aparecen como un servidor mas (con prioridad editable en Servidores)."
-                color: "#666"
+                color: Theme.textSecondary
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
@@ -420,6 +428,12 @@ Page {
                 delegate: Frame {
                     Layout.fillWidth: true
                     padding: 10
+                    background: Rectangle {
+                        color: Theme.surface
+                        border.color: Theme.border
+                        border.width: 1
+                        radius: 10
+                    }
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -434,7 +448,7 @@ Page {
                             Item { Layout.fillWidth: true }
                             Label {
                                 text: model.hasToken ? "Configurada" : "Sin configurar"
-                                color: model.hasToken ? "#2E7D32" : "#B3261E"
+                                color: model.hasToken ? Theme.accentLocal : Theme.accentError
                             }
                         }
 
@@ -479,7 +493,7 @@ Page {
                             visible: model.statusText.length > 0
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            color: "#666"
+                            color: Theme.textSecondary
                         }
                     }
                 }
@@ -495,7 +509,7 @@ Page {
 
             Label {
                 text: "Configura servidores MCP (Model Context Protocol) para dar herramientas externas al modelo. Usa formato JSON compatible con OpenCode/Claude."
-                color: "#666"
+                color: Theme.textSecondary
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
@@ -568,7 +582,7 @@ Page {
 
             Label {
                 text: "Cada servidor en el arreglo \"servers\" usa: { \"name\": \"...\", \"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-filesystem\", \"/path\"], \"env\": {}, \"enabled\": true }"
-                color: "#666"
+                color: Theme.textSecondary
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
                 font.pixelSize: 11
@@ -576,7 +590,7 @@ Page {
 
             Label {
                 text: "Guia completa con ejemplos y seguridad: docs/MCP.md"
-                color: "#1565C0"
+                color: Theme.accentRemote
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
                 font.pixelSize: 11
@@ -592,10 +606,19 @@ Page {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     text: mcpEditorDialog.editorText
+                    color: Theme.codeText
+                    selectionColor: Theme.selectionBackground
+                    selectedTextColor: Theme.selectionText
                     font.family: "monospace"
                     font.pixelSize: 12
                     wrapMode: Text.NoWrap
                     selectByMouse: true
+                    background: Rectangle {
+                        color: Theme.codeBackground
+                        border.color: Theme.codeBorder
+                        border.width: 1
+                        radius: 8
+                    }
                     onTextChanged: mcpEditorDialog.editorText = text
                 }
             }
@@ -603,7 +626,7 @@ Page {
             Label {
                 text: mcpEditorDialog.statusText
                 visible: mcpEditorDialog.statusText.length > 0
-                color: mcpEditorDialog.statusOk ? "#2E7D32" : "#B3261E"
+                color: mcpEditorDialog.statusOk ? Theme.accentLocal : Theme.accentError
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }
@@ -789,7 +812,7 @@ Page {
 
             Label {
                 text: modelPickerDialog.provider + " - " + modelPickerDialog.baseUrl
-                color: "#666"
+                color: Theme.textSecondary
                 font.pixelSize: 11
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
@@ -811,7 +834,7 @@ Page {
                 Label {
                     Layout.fillWidth: true
                     text: pickerModel.count + " visibles de " + modelPickerDialog.allModels.length
-                    color: "#666"
+                    color: Theme.textSecondary
                     font.pixelSize: 11
                 }
                 Button {
@@ -844,7 +867,7 @@ Page {
             Label {
                 text: modelPickerDialog.statusText
                 visible: modelPickerDialog.statusText.length > 0
-                color: modelPickerDialog.statusOk ? "#2E7D32" : "#B3261E"
+                color: modelPickerDialog.statusOk ? Theme.accentLocal : Theme.accentError
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }

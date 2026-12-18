@@ -7,6 +7,8 @@ Page {
     id: statsPage
     required property ChatController controller
 
+    background: Rectangle { color: Theme.background }
+
     // Colores del tema (inyectados desde Main.qml)
     property color colorBackground: "#F5F6F7"
     property color colorSurface: "#FFFFFF"
@@ -95,6 +97,12 @@ Page {
                 Layout.fillWidth: true
                 padding: 14
                 visible: budgetInfo.total_pool > 0
+                background: Rectangle {
+                    color: Theme.surface
+                    border.color: Theme.border
+                    border.width: 1
+                    radius: 10
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -141,7 +149,7 @@ Page {
                             Label {
                                 anchors.centerIn: parent
                                 text: Math.round(budgetInfo.usage_percent || 0) + "%"
-                                color: "#FFFFFF"
+                                color: Theme.isDark ? "#0B1220" : "#FFFFFF"
                                 font.bold: true
                                 font.pixelSize: 12
                             }
@@ -230,6 +238,12 @@ Page {
             Frame {
                 Layout.fillWidth: true
                 padding: 14
+                background: Rectangle {
+                    color: Theme.surface
+                    border.color: Theme.border
+                    border.width: 1
+                    radius: 10
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -284,6 +298,12 @@ Page {
                 Layout.fillWidth: true
                 padding: 14
                 visible: sessionUsage.total_tokens > 0
+                background: Rectangle {
+                    color: Theme.surface
+                    border.color: Theme.border
+                    border.width: 1
+                    radius: 10
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -338,6 +358,12 @@ Page {
                 Layout.fillWidth: true
                 padding: 14
                 visible: (globalUsage.model_breakdown && globalUsage.model_breakdown.length > 0)
+                background: Rectangle {
+                    color: Theme.surface
+                    border.color: Theme.border
+                    border.width: 1
+                    radius: 10
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -355,6 +381,12 @@ Page {
                         delegate: Frame {
                             Layout.fillWidth: true
                             padding: 10
+                            background: Rectangle {
+                                color: Theme.surfaceAlt
+                                border.color: Theme.border
+                                border.width: 1
+                                radius: 8
+                            }
 
                             ColumnLayout {
                                 anchors.fill: parent
